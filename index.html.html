@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Say It · 英语口语练习</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Noto+Sans+SC:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161923;
+    --card: #1e2435;
+    --border: #2a3050;
+    --accent: #7eb8f7;
+    --accent2: #f0c97a;
+    --accent3: #a8e6b0;
+    --text: #e8eaf0;
+    --muted: #6b7494;
+    --user-bubble: #1e3a5f;
+    --ai-bubble: #1e2e1e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Noto Sans SC', sans-serif;
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background: radial-gradient(ellipse 60% 50% at 10% 20%, rgba(126,184,247,0.06) 0%, transparent 60%),
+                radial-gradient(ellipse 40% 60% at 90% 80%, rgba(168,230,176,0.05) 0%, transparent 60%);
+    pointer-events: none; z-index: 0;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    background: rgba(22,25,35,0.95); backdrop-filter: blur(10px);
+    position: relative; z-index: 10; flex-shrink: 0;
+  }
+  .logo { font-family: 'Playfair Display', serif; font-size: 22px; color: var(--accent); letter-spacing: 1px; }
+  .logo span { font-style: italic; color: var(--accent2); }
+  .scene-bar {
+    display: flex; gap: 8px; padding: 10px 16px;
+    overflow-x: auto; scrollbar-width: none;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface); flex-shrink: 0; position: relative; z-index: 5;
+  }
+  .scene-bar::-webkit-scrollbar { display: none; }
+  .scene-chip {
+    flex-shrink: 0; padding: 5px 14px; border-radius: 20px;
+    border: 1px solid var(--border); background: transparent; color: var(--muted);
+    font-family: 'Noto Sans SC', sans-serif; font-size: 12px;
+    cursor: pointer; transition: all 0.2s; white-space: nowrap;
+  }
+  .scene-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .scene-chip.active { background: var(--accent); border-color: var(--accent); color: #0d0f14; font-weight: 500; }
+  #chat-area {
+    flex: 1; overflow-y: auto; padding: 20px 16px;
+    display: flex; flex-direction: column; gap: 16px;
+    position: relative; z-index: 1;
+  }
+  #chat-area::-webkit-scrollbar { width: 4px; }
+  #chat-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .msg { display: flex; gap: 10px; max-width: 90%; animation: msgIn 0.3s ease; }
+  @keyframes msgIn { from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:translateY(0);} }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+  .msg.ai { align-self: flex-start; }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; margin-top: 2px;
+  }
+  .avatar.ai-av { background: linear-gradient(135deg,#2a4a2a,#1e3a1e); border: 1px solid var(--accent3); }
+  .avatar.user-av { background: linear-gradient(135deg,#1e3a5f,#2a4a7a); border: 1px solid var(--accent); }
+  .bubble-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .msg.user .bubble-wrap { align-items: flex-end; }
+  .bubble { padding: 10px 14px; border-radius: 16px; line-height: 1.6; font-size: 14px; }
+  .bubble.user-b { background: var(--user-bubble); border: 1px solid rgba(126,184,247,0.2); border-bottom-right-radius: 4px; }
+  .bubble.ai-b { background: var(--ai-bubble); border: 1px solid rgba(168,230,176,0.15); border-bottom-left-radius: 4px; }
+  .en-block {
+    background: rgba(168,230,176,0.08); border: 1px solid rgba(168,230,176,0.2);
+    border-radius: 10px; padding: 10px 12px; margin: 8px 0 4px;
+  }
+  .en-block-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .en-block-text { flex: 1; }
+  .en-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.5px; }
+  .en-line { font-family: 'DM Mono', monospace; font-size: 15px; color: var(--accent3); font-weight: 500; line-height: 1.5; }
+  .zh-line { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .reply-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .reply-text { flex: 1; }
+
+  /* 朗读按钮 */
+  .speak-btn {
+    flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid rgba(168,230,176,0.35);
+    background: rgba(168,230,176,0.08);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; margin-top: 2px; position: relative;
+  }
+  .speak-btn:hover { background: rgba(168,230,176,0.18); border-color: var(--accent3); transform: scale(1.08); }
+  .speak-btn:active { transform: scale(0.93); }
+  .speak-btn svg { width: 16px; height: 16px; fill: var(--accent3); transition: opacity 0.2s; }
+  .speak-btn.loading svg { opacity: 0.3; }
+  .speak-btn.playing { background: rgba(168,230,176,0.22); border-color: var(--accent3); }
+
+  /* 波形动画（播放中） */
+  .wave-wrap {
+    display: none; position: absolute;
+    gap: 2px; align-items: center; justify-content: center;
+    width: 100%; height: 100%;
+  }
+  .speak-btn.playing .wave-wrap { display: flex; }
+  .speak-btn.playing svg { display: none; }
+  .wave-bar {
+    width: 3px; border-radius: 2px; background: var(--accent3);
+    animation: wave 0.8s ease-in-out infinite;
+  }
+  .wave-bar:nth-child(1){height:6px;animation-delay:0s;}
+  .wave-bar:nth-child(2){height:10px;animation-delay:0.1s;}
+  .wave-bar:nth-child(3){height:14px;animation-delay:0.2s;}
+  .wave-bar:nth-child(4){height:10px;animation-delay:0.3s;}
+  .wave-bar:nth-child(5){height:6px;animation-delay:0.4s;}
+  @keyframes wave {
+    0%,100%{transform:scaleY(0.4);opacity:0.5;}
+    50%{transform:scaleY(1);opacity:1;}
+  }
+
+  /* 小号按钮 */
+  .speak-sm {
+    flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%;
+    border: 1px solid rgba(126,184,247,0.25);
+    background: rgba(126,184,247,0.07);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; margin-top: 1px; position: relative;
+  }
+  .speak-sm:hover { background: rgba(126,184,247,0.15); border-color: var(--accent); }
+  .speak-sm svg { width: 13px; height: 13px; fill: var(--accent); transition: opacity 0.2s; }
+  .speak-sm.loading svg { opacity: 0.3; }
+  .speak-sm.playing { background: rgba(126,184,247,0.18); border-color: var(--accent); }
+  .speak-sm.playing .wave-wrap { display: flex; }
+  .speak-sm.playing svg { display: none; }
+  .speak-sm .wave-wrap .wave-bar { background: var(--accent); }
+  .speak-sm .wave-bar:nth-child(3){height:11px;}
+
+  /* 加载转圈 */
+  .spin {
+    display: none; position: absolute;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(168,230,176,0.2);
+    border-top-color: var(--accent3);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  .speak-btn.loading .spin,
+  .speak-sm.loading .spin { display: block; }
+  .speak-btn.loading svg,
+  .speak-sm.loading svg { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .tip-block {
+    margin-top: 8px; padding: 8px 10px;
+    background: rgba(240,201,122,0.08); border-left: 2px solid var(--accent2);
+    border-radius: 0 8px 8px 0; font-size: 12px; color: var(--accent2); line-height: 1.6;
+  }
+  .sys-msg { text-align: center; font-size: 11px; color: var(--muted); padding: 4px 0; letter-spacing: 0.5px; }
+  .thinking {
+    display: flex; gap: 4px; align-items: center; padding: 12px 14px;
+    background: var(--ai-bubble); border: 1px solid rgba(168,230,176,0.15);
+    border-radius: 16px; border-bottom-left-radius: 4px;
+  }
+  .dot { width:6px;height:6px;border-radius:50%;background:var(--accent3);animation:bounce 1.2s infinite; }
+  .dot:nth-child(2){animation-delay:0.2s;} .dot:nth-child(3){animation-delay:0.4s;}
+  @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:0.5;}30%{transform:translateY(-5px);opacity:1;}}
+
+  .input-area {
+    padding: 12px 16px; border-top: 1px solid var(--border);
+    background: rgba(22,25,35,0.95); backdrop-filter: blur(10px);
+    flex-shrink: 0; position: relative; z-index: 10;
+  }
+  .quick-phrases { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .phrase-btn {
+    padding: 4px 10px; border-radius: 12px;
+    border: 1px solid var(--border); background: transparent; color: var(--muted);
+    font-size: 11px; cursor: pointer; transition: all 0.2s; font-family: 'Noto Sans SC', sans-serif;
+  }
+  .phrase-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+  .input-hint { font-size: 11px; color: var(--muted); margin-bottom: 8px; display: flex; gap: 6px; align-items: center; }
+  .hint-dot { width:4px;height:4px;border-radius:50%;background:var(--accent2);flex-shrink:0; }
+  .input-row { display: flex; gap: 10px; align-items: flex-end; }
+  textarea {
+    flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 14px; color: var(--text); font-family: 'Noto Sans SC', sans-serif;
+    font-size: 14px; resize: none; outline: none;
+    min-height: 42px; max-height: 120px; line-height: 1.5; transition: border-color 0.2s;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+  .send-btn {
+    width: 42px; height: 42px; border-radius: 12px; background: var(--accent);
+    border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; flex-shrink: 0;
+  }
+  .send-btn:hover { background: #a8d4ff; transform: scale(1.05); }
+  .send-btn:active { transform: scale(0.95); }
+  .send-btn svg { width:18px;height:18px;fill:#0d0f14; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Say <span>It</span> · 开口说</div>
+  <div style="font-size:11px;color:var(--muted)">AI 英语口语练习</div>
+</header>
+<div class="scene-bar" id="sceneBar">
+  <button class="scene-chip active" data-scene="cafe">☕ 咖啡馆点单</button>
+  <button class="scene-chip" data-scene="shop">🛒 超市购物</button>
+  <button class="scene-chip" data-scene="hotel">🏨 酒店入住</button>
+  <button class="scene-chip" data-scene="doctor">🏥 看医生</button>
+  <button class="scene-chip" data-scene="chat">💬 日常闲聊</button>
+  <button class="scene-chip" data-scene="transport">🚌 问路/交通</button>
+  <button class="scene-chip" data-scene="restaurant">🍜 餐厅用餐</button>
+  <button class="scene-chip" data-scene="phone">📞 电话沟通</button>
+</div>
+<div id="chat-area"></div>
+<div class="input-area">
+  <div class="quick-phrases" id="quickPhrases"></div>
+  <div class="input-hint"><div class="hint-dot"></div>用中文说你想表达的，点 🔊 听真人发音</div>
+  <div class="input-row">
+    <textarea id="userInput" placeholder="例如：我想要一杯拿铁，少糖" rows="1"></textarea>
+    <button class="send-btn" onclick="sendMessage()">
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  ElevenLabs TTS
+// ══════════════════════════════════════════
+const XI_KEY = 'sk_9b3ac8db08b78bfaa56f4d003b62e3991dd4e63c42a34a2d';
+// Rachel - 最受欢迎的英文女声，自然清晰
+const VOICE_ID = '21m00Tcm4TlvDq8ikWAM';
+
+let currentAudio = null;
+let currentPlayBtn = null;
+
+async function speakEL(text, btn) {
+  // 停止当前播放
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+  }
+  if (currentPlayBtn) {
+    currentPlayBtn.classList.remove('playing', 'loading');
+    currentPlayBtn = null;
+  }
+
+  if (!btn) return;
+  btn.classList.add('loading');
+  currentPlayBtn = btn;
+
+  try {
+    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}`, {
+      method: 'POST',
+      headers: {
+        'xi-api-key': XI_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        text: text,
+        model_id: 'eleven_turbo_v2',
+        voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 0.9 }
+      })
+    });
+
+    if (!res.ok) throw new Error('API error ' + res.status);
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    currentAudio = audio;
+
+    btn.classList.remove('loading');
+    btn.classList.add('playing');
+
+    audio.play();
+    audio.onended = () => {
+      btn.classList.remove('playing');
+      URL.revokeObjectURL(url);
+      currentAudio = null;
+      currentPlayBtn = null;
+    };
+    audio.onerror = () => {
+      btn.classList.remove('playing');
+      currentAudio = null;
+      currentPlayBtn = null;
+    };
+
+  } catch(e) {
+    btn.classList.remove('loading', 'playing');
+    currentPlayBtn = null;
+    console.error('ElevenLabs error:', e);
+    // fallback 到系统TTS
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.lang = 'en-US'; utt.rate = 0.88;
+    window.speechSynthesis.speak(utt);
+  }
+}
+
+// ══════════════════════════════════════════
+//  对话数据库
+// ══════════════════════════════════════════
+const DB = {
+  cafe: {
+    name:'咖啡馆点单', emoji:'☕',
+    intro:"Hi there! Welcome in. What can I get for you today? ☕",
+    introZh:"你走进一家咖啡馆，我是服务员 Alex。",
+    phrases:['我想要一杯拿铁','能推荐一下吗？','打包带走','多少钱？','少糖/不加糖'],
+    dlg:[
+      { k:['拿铁','latte'], r:"Sure! One latte coming up. Would you like that hot or iced? And what size?",
+        en:"I'd like a latte, please.", zh:"我想要一杯拿铁。",
+        tip:"点东西用 'I'd like...' 比 'I want...' 更礼貌，咖啡馆里最常用的句型。" },
+      { k:['美式','americano'], r:"Great choice! One Americano. Hot or iced? Any sugar or milk?",
+        en:"Can I have an iced Americano, no sugar, please?", zh:"我想要一杯冰美式，不加糖。",
+        tip:"'Iced' = 加冰，'no sugar' 或 'sugar-free' 都可以表示不加糖。" },
+      { k:['卡布','cappuccino'], r:"Lovely! Hot or iced? Would you like any syrups — vanilla, caramel, hazelnut?",
+        en:"A cappuccino, please. Hot, with a little less foam.", zh:"一杯卡布奇诺，热的，少泡沫。",
+        tip:"'Less foam' 少泡沫；'extra foam' 多泡沫，这是咖啡馆的标准术语。" },
+      { k:['推荐','recommend','好喝'], r:"Our house special is a Brown Sugar Oat Latte — super popular! Or try our Cold Brew.",
+        en:"What would you recommend?", zh:"你有什么推荐吗？",
+        tip:"'What would you recommend?' 万能推荐句，在餐厅、超市任何场合都能用。" },
+      { k:['打包','带走','外带','to go','takeaway'], r:"To go — got it! Can I get a name for the order?",
+        en:"Can I get that to go, please?", zh:"可以打包带走吗？",
+        tip:"美式说 'to go'，英式说 'takeaway'，两种都通用。" },
+      { k:['多少','价格','钱','price','cost','how much'], r:"That'll be 32 yuan. Cash or card?",
+        en:"How much is that?", zh:"多少钱？",
+        tip:"'How much is that?' 或 'What's the total?' 都很自然。" },
+      { k:['少糖','无糖','不加糖','no sugar','less sweet'], r:"Less sugar noted! Anything else?",
+        en:"Could I have that with less sugar, please?", zh:"请少放糖。",
+        tip:"'Could I have that with less sugar?' 很礼貌；也可以说 'Less sweet, please.'" },
+      { k:['新品','seasonal','新'], r:"This month we have a Matcha Coconut Latte — very refreshing!",
+        en:"Do you have anything new on the menu?", zh:"你们有什么新品吗？",
+        tip:"'Anything new on the menu?' 问新品的地道说法。" },
+      { k:['谢谢','thank','再见','bye'], r:"You're welcome! Enjoy your drink! Have a great day!",
+        en:"Thank you so much!", zh:"非常感谢！",
+        tip:"'Thank you so much!' 比单纯 'Thank you' 更热情，对方通常回 'You're welcome!'" }
+    ],
+    def:{ r:"Of course! What can I get for you?", en:"Excuse me, could I ask you something?", zh:"打扰一下，我可以问一下吗？",
+      tip:"'Excuse me' 是吸引别人注意的礼貌用语，比直接叫人更自然。" }
+  },
+  shop: {
+    name:'超市购物', emoji:'🛒',
+    intro:"Hello! Can I help you find something today? 🛒",
+    introZh:"你在超市里，我是导购员。",
+    phrases:['这个在哪儿找？','有没有打折？','我要找有机蔬菜','结账在哪里？','有没有购物袋？'],
+    dlg:[
+      { k:['在哪','哪里','找','where','find'], r:"What are you looking for? I'll point you in the right direction.",
+        en:"Excuse me, where can I find the dairy section?", zh:"请问乳制品区在哪里？",
+        tip:"'Where can I find...?' 比 'Where is...?' 更口语自然，问位置的万能句型。" },
+      { k:['打折','优惠','discount','sale','促销'], r:"This week: buy-one-get-one on yogurt, and 20% off all fresh produce!",
+        en:"Are there any items on sale today?", zh:"今天有什么打折商品吗？",
+        tip:"'On sale' = 打折；'buy one get one free' = 买一送一，简称 BOGO。" },
+      { k:['有机','organic','蔬菜'], r:"Organic vegetables are in Aisle 3, left side. Fresh kale and spinach just came in!",
+        en:"Where is the organic vegetable section?", zh:"有机蔬菜区在哪？",
+        tip:"'Aisle' 是货架通道，'Aisle 3' = 第3排，超市里经常听到。" },
+      { k:['结账','收银','checkout','pay'], r:"Checkout is at the front, near the entrance. Self-checkout machines also available!",
+        en:"Where are the checkout counters?", zh:"收银台在哪里？",
+        tip:"'Self-checkout' = 自助结账；'cashier' = 收银员。" },
+      { k:['购物袋','袋子','bag'], r:"Reusable bags for 2 yuan, or paper bags for 1 yuan!",
+        en:"Do you have shopping bags available?", zh:"你们有购物袋吗？",
+        tip:"'Reusable bag' = 环保购物袋，在英语国家很普遍。" }
+    ],
+    def:{ r:"Happy to help! What do you need?", en:"Sorry to bother you, could you help me?", zh:"不好意思，能帮我一下吗？",
+      tip:"'Sorry to bother you' 是非常礼貌的打招呼方式。" }
+  },
+  hotel: {
+    name:'酒店入住', emoji:'🏨',
+    intro:"Good evening! Welcome to Grand Hotel. How can I assist you?",
+    introZh:"欢迎来到 Grand Hotel，我是前台 Emma。",
+    phrases:['我要办理入住','能否升级房间？','早餐几点开始？','帮我叫出租车','Wi-Fi密码是什么？'],
+    dlg:[
+      { k:['入住','check in','办理'], r:"Of course! May I have your name and reservation number?",
+        en:"I'd like to check in. I have a reservation under the name Chen.", zh:"我要入住，预订名是陈。",
+        tip:"'I have a reservation under the name...' 是酒店入住的标准句！" },
+      { k:['升级','upgrade','更好'], r:"We have a Deluxe Suite with city view — 200 yuan more per night. Interested?",
+        en:"Is it possible to upgrade my room?", zh:"请问可以升级房间吗？",
+        tip:"'Is it possible to...?' 礼貌询问能否做某事，比 'Can I...?' 更正式。" },
+      { k:['早餐','breakfast','几点'], r:"Breakfast is 7 to 10 AM, Grand Restaurant on the 2nd floor. Buffet included!",
+        en:"What time does breakfast start?", zh:"早餐几点开始？",
+        tip:"'What time does ... start?' 问时间的通用句。" },
+      { k:['出租车','taxi','叫车'], r:"I'll call a taxi right away. Where would you like to go?",
+        en:"Could you call a taxi for me, please?", zh:"能帮我叫一辆出租车吗？",
+        tip:"'Could you...for me?' 请别人帮忙的礼貌句型。" },
+      { k:['wifi','wi-fi','密码','password'], r:"Wi-Fi name: GrandHotel Guest, password: Welcome 2024. Also on the card in your room!",
+        en:"What's the Wi-Fi password?", zh:"Wi-Fi密码是什么？",
+        tip:"直接说 'What's the Wi-Fi password?' 简单直接，全球通用。" },
+      { k:['退房','check out'], r:"Checkout is at 12 noon. Need late checkout? Just let us know!",
+        en:"What time is checkout?", zh:"退房时间是几点？",
+        tip:"'Late checkout' = 延迟退房，通常会加收费用。" }
+    ],
+    def:{ r:"Happy to help! What do you need?", en:"Excuse me, I have a question.", zh:"打扰一下，我有个问题。",
+      tip:"'Excuse me, I have a question.' 简单直接，任何场合都适用。" }
+  },
+  doctor: {
+    name:'看医生', emoji:'🏥',
+    intro:"Hello! I'm Dr. Chen. What brings you in today?",
+    introZh:"我是 Dr. Chen，请说说你哪里不舒服？",
+    phrases:['我头很痛','发烧了两天','对花粉过敏','我喉咙痛','需要请假条'],
+    dlg:[
+      { k:['头痛','头疼','headache'], r:"I'm sorry to hear that. How long have you had it? Is it throbbing or a dull ache?",
+        en:"I have a terrible headache. It's been going on for two days.", zh:"我头很痛，已经持续两天了。",
+        tip:"'It's been going on for...' 表示症状持续了多久，医生问诊必问！" },
+      { k:['发烧','发热','fever'], r:"Have you checked your temperature? Do you have chills or body aches?",
+        en:"I've had a fever for two days. My temperature is around 38.5 degrees.", zh:"我发烧两天，体温大概38.5度。",
+        tip:"'Chills' = 发冷；'body aches' = 全身酸痛，描述发烧的常用词。" },
+      { k:['过敏','allergy','花粉'], r:"Are you allergic to any medications? Is this seasonal or year-round?",
+        en:"I'm allergic to pollen. I get a runny nose and itchy eyes every spring.", zh:"我对花粉过敏，每年春天流鼻涕、眼睛痒。",
+        tip:"'Runny nose' = 流鼻涕；'itchy eyes' = 眼睛痒，描述过敏的常用词。" },
+      { k:['喉咙','throat','sore'], r:"Open wide and say Aah. How long has it been sore? Painful to swallow?",
+        en:"I have a really sore throat. It hurts when I swallow.", zh:"我喉咙很痛，吞咽时会痛。",
+        tip:"'Sore throat' = 喉咙痛；'It hurts when I swallow' 是就医时的重要描述。" },
+      { k:['请假','假条','sick note'], r:"Of course! I'll write you a medical certificate. How many days do you need?",
+        en:"Could you give me a doctor's note for work?", zh:"能给我开一张病假条吗？",
+        tip:"'Doctor's note' 或 'medical certificate' = 病假条；'sick leave' = 病假。" }
+    ],
+    def:{ r:"Could you describe your symptoms in more detail?", en:"I'm not feeling well.", zh:"我感觉不舒服。",
+      tip:"'I'm not feeling well' 比 'I'm sick' 更委婉，也可以说 'I've been under the weather.'" }
+  },
+  chat: {
+    name:'日常闲聊', emoji:'💬',
+    intro:"Hey! I'm Jamie. Great to practice English with you! How's your day going?",
+    introZh:"嗨！我是 Jamie，你的英语练习搭子～",
+    phrases:['最近怎么样？','你喜欢什么电影？','周末有什么计划？','你是哪里人？','你喜欢吃什么？'],
+    dlg:[
+      { k:['怎么样','最近','how are'], r:"I'm doing great! Been busy but loving it. How about you?",
+        en:"I'm doing pretty well, thanks! A bit tired but hanging in there.", zh:"我还不错！有点累，但还撑得住。",
+        tip:"'Hanging in there' = 坚持撑着，非常地道；不要只说 'Fine'，加点细节更自然！" },
+      { k:['电影','movie','film'], r:"Love movies! I'm really into sci-fi lately. What's your favorite genre?",
+        en:"I love sci-fi movies! Seen any good ones recently?", zh:"我很喜欢科幻电影！你最近看了什么好电影？",
+        tip:"'Genre' = 类型；'Have you seen...?' 是聊电影的经典开场。" },
+      { k:['周末','weekend','计划'], r:"This weekend I might go hiking, or catch a movie. What are you up to?",
+        en:"I'm planning to stay home and relax. Maybe cook something nice.", zh:"我打算在家放松，可能做点好吃的。",
+        tip:"'What are you up to?' = 你打算做什么？比 'What are your plans?' 更口语化。" },
+      { k:['哪里','哪儿','where are you from'], r:"I'm from Toronto, but I've lived in Shanghai for 3 years. Love it here! You?",
+        en:"I'm from Shanghai. It's such an exciting city!", zh:"我是上海人，这是个很有活力的城市！",
+        tip:"可以加 'originally' 表示老家，如 'I'm originally from Beijing but live in Shanghai now.'" },
+      { k:['吃','食物','food','喜欢'], r:"Food is my love language! Obsessed with dumplings and hot pot. Your favorite?",
+        en:"I love Chinese food, especially scallion pancakes!", zh:"我喜欢中餐，特别是葱油饼！",
+        tip:"'My love language is food' 很流行；'obsessed with' 表示超级喜欢，语气生动。" },
+      { k:['天气','weather'], r:"Right? So unpredictable lately. Never know what to wear!",
+        en:"The weather's been crazy lately, hasn't it? Hot one day, cold the next.", zh:"最近天气变化太大了，时冷时热。",
+        tip:"聊天气是英语闲聊经典话题！'hasn't it?' 是附加疑问句，语气更自然。" }
+    ],
+    def:{ r:"That's interesting! Tell me more!", en:"That's really cool!", zh:"那真的很酷！",
+      tip:"'That's cool!' 是万能回应；更生动可以说 'No way!' / 'That's amazing!'" }
+  },
+  transport: {
+    name:'问路/交通', emoji:'🚌',
+    intro:"Hi there, you look a bit lost! Can I help?",
+    introZh:"我是本地居民，你好像迷路了？",
+    phrases:['地铁站怎么走？','离这里多远？','公交几路去机场？','附近有停车场吗？','我迷路了'],
+    dlg:[
+      { k:['地铁','subway','metro','station'], r:"Nearest station is People's Square — Lines 1, 2, and 8. Go straight 200 meters, turn left.",
+        en:"Excuse me, how do I get to the nearest subway station?", zh:"最近的地铁站怎么走？",
+        tip:"'How do I get to...?' 问路的经典句型，比 'Where is...?' 更实用。" },
+      { k:['多远','far','walk','走路'], r:"About 10 minutes on foot, or 2 bus stops. Not too far!",
+        en:"How far is it? Can I walk there?", zh:"离这里多远？可以走过去吗？",
+        tip:"'Is it within walking distance?' = 走路能到吗？问路非常实用。" },
+      { k:['机场','airport','bus','公交'], r:"Take Bus 941 from across the street, or the Airport Express — about 30 minutes.",
+        en:"Which bus goes to the airport?", zh:"哪路公交车去机场？",
+        tip:"'Airport Express' = 机场快线；'Does this bus go to...?' 也是常用问法。" },
+      { k:['停车','parking'], r:"Parking garage two blocks east — open 24 hours. Street parking is limited here.",
+        en:"Is there a parking lot nearby?", zh:"附近有停车场吗？",
+        tip:"'Parking lot'(美) 或 'car park'(英) = 停车场。" },
+      { k:['迷路','lost'], r:"No worries! I'll help you. Where are you trying to get to?",
+        en:"I'm a bit lost. Could you help me figure out where I am?", zh:"我有点迷路了，能帮我看看我在哪里吗？",
+        tip:"'I'm a bit lost' 比 'I'm lost' 更委婉；'Could you help me...?' 是请求帮助的万能句。" }
+    ],
+    def:{ r:"Of course! Happy to help. Where do you need to go?", en:"Excuse me, could you help me with directions?", zh:"打扰一下，能帮我问路吗？",
+      tip:"'Could you help me with directions?' 问路的万能开场，礼貌又清晰。" }
+  },
+  restaurant: {
+    name:'餐厅用餐', emoji:'🍜',
+    intro:"Good evening! Welcome! Table for how many tonight?",
+    introZh:"晚上好，欢迎光临！我是服务员 Mike。",
+    phrases:['我想预订座位','菜单给我看看','有没有素食？','推荐招牌菜','结账'],
+    dlg:[
+      { k:['预订','reserve','reservation','订位'], r:"Of course! For how many people? What date and time?",
+        en:"I'd like to make a reservation for two, this Saturday at 7 PM.", zh:"我想预订周六晚上7点两个人的座位。",
+        tip:"'I'd like to make a reservation for [人数], [时间].' 餐厅订位的标准句！" },
+      { k:['菜单','menu'], r:"Here's our menu! We also have a chef's special tonight.",
+        en:"Could we see the menu, please?", zh:"能给我们看一下菜单吗？",
+        tip:"'Could we see the menu?' 比 'Give me the menu' 礼貌很多。" },
+      { k:['素食','vegetarian','vegan','不吃肉'], r:"Yes! Our Mushroom Risotto and Vegetable Curry are both excellent!",
+        en:"Do you have any vegetarian options?", zh:"菜单上有素食选项吗？",
+        tip:"'Vegetarian' 不吃肉；'Vegan' 纯素不含任何动物产品。" },
+      { k:['推荐','招牌','recommend','best'], r:"Most popular: Peking Duck — incredible! For seafood, the Steamed Grouper is amazing.",
+        en:"What do you recommend? What's the most popular dish?", zh:"你有什么推荐？最受欢迎的菜是什么？",
+        tip:"'What would you recommend?' 万能推荐句！" },
+      { k:['账单','买单','结账','check','bill','pay'], r:"Of course! I'll bring that right over. Together or separately?",
+        en:"Could we have the bill, please?", zh:"能给我们结账吗？",
+        tip:"美式 'Check, please!'；英式 'Bill, please!'；两种都被广泛接受。" },
+      { k:['过敏','allergy','花生'], r:"Thank you for letting us know! I'll inform the kitchen immediately.",
+        en:"I have a peanut allergy. Please make sure there are no peanuts in my dish.", zh:"我对花生过敏，请确保菜里没有花生。",
+        tip:"过敏信息一定说清楚！餐厅工作人员会非常重视。" }
+    ],
+    def:{ r:"Of course! What can I help you with?", en:"Excuse me!", zh:"服务员！",
+      tip:"叫服务员用 'Excuse me!'，比 'Hey!' 礼貌；西方餐厅常用眼神或轻举手吸引服务员。" }
+  },
+  phone: {
+    name:'电话沟通', emoji:'📞',
+    intro:"Thank you for calling. This is Sarah. How can I help you today?",
+    introZh:"📞 电话接通中...",
+    phrases:['我想预约时间','能转接给经理吗？','我听不太清楚','请稍等一下','我想投诉'],
+    dlg:[
+      { k:['预约','appointment','约','schedule'], r:"Certainly! What date works for you? Morning or afternoon?",
+        en:"I'd like to make an appointment. Is Thursday afternoon available?", zh:"我想预约，请问周四下午有空吗？",
+        tip:"'I'd like to make an appointment.' 是预约的标准句。" },
+      { k:['转接','经理','manager','supervisor'], r:"Of course. May I ask what this is regarding? I'll transfer you right away.",
+        en:"Could I be transferred to the manager, please?", zh:"能帮我转接给经理吗？",
+        tip:"'Could I be transferred to...?' 比 'Give me the manager!' 得体很多。" },
+      { k:['听不清','听不见','信号'], r:"I'm sorry! Let me move somewhere quieter. Is this better?",
+        en:"Sorry, the line is unclear. Could you speak up a little?", zh:"不好意思，线路不清楚，能大声一点吗？",
+        tip:"'Could you speak up?' 请大声；'The line is breaking up' 信号断断续续。" },
+      { k:['稍等','等一下','hold on'], r:"Of course, take your time!",
+        en:"Could you hold on just a moment? I need to check something.", zh:"能稍等一下吗？我需要确认一件事。",
+        tip:"'Hold on a moment' 或 'Bear with me for a second' 都是礼貌的请等待说法。" },
+      { k:['投诉','complaint','不满'], r:"I'm very sorry to hear that. Could you give me more details?",
+        en:"I'd like to make a complaint about the service I received.", zh:"我想投诉一下我收到的服务。",
+        tip:"'I'd like to make a complaint about...' 是正式投诉说法；语气平静、说清楚问题最关键。" }
+    ],
+    def:{ r:"I'm here to help! What can I do for you?", en:"Hello, I'm calling because I have a question.", zh:"你好，我打来是有个问题想咨询。",
+      tip:"打电话开头说 'Hi, I'm calling about...' 直接说明来意，比只说 'Hello' 更高效。" }
+  }
+};
+
+let scene = 'cafe';
+
+function find(text) {
+  const lo = text.toLowerCase();
+  for (const d of DB[scene].dlg) {
+    for (const k of d.k) { if (lo.includes(k.toLowerCase())) return d; }
+  }
+  return DB[scene].def;
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── 按钮内部 HTML ──
+function btnInner() {
+  return `<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+<div class="wave-wrap"><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div></div>
+<div class="spin"></div>`;
+}
+
+let btnC = 0;
+function mkBtn(cls, text) {
+  const id = 'b' + (++btnC);
+  return { id, html: `<button class="${cls}" id="${id}" onclick="speakEL(${JSON.stringify(text)},this)">${btnInner()}</button>` };
+}
+
+function buildBubble(resp) {
+  const b1 = mkBtn('speak-sm', resp.r);
+  const b2 = mkBtn('speak-btn', resp.en);
+  return `
+<div class="reply-row">
+  <div class="reply-text">${esc(resp.r)}</div>
+  ${b1.html}
+</div>
+<div class="en-block">
+  <div class="en-block-top">
+    <div class="en-block-text">
+      <div class="en-label">💬 YOU COULD SAY</div>
+      <div class="en-line">${esc(resp.en)}</div>
+      <div class="zh-line">中文意思：${esc(resp.zh)}</div>
+    </div>
+    ${b2.html}
+  </div>
+</div>
+<div class="tip-block">💡 ${esc(resp.tip)}</div>`;
+}
+
+function addSys(t) {
+  const c = document.getElementById('chat-area');
+  const d = document.createElement('div'); d.className='sys-msg'; d.textContent=t;
+  c.appendChild(d); c.scrollTop=c.scrollHeight;
+}
+
+function addMsg(role, html, isHtml) {
+  const c = document.getElementById('chat-area');
+  const div = document.createElement('div'); div.className='msg '+role;
+  const em = role==='ai' ? DB[scene].emoji : '🧑';
+  const av = role==='ai' ? 'ai-av' : 'user-av';
+  const bc = role==='ai' ? 'ai-b' : 'user-b';
+  div.innerHTML=`<div class="avatar ${av}">${em}</div><div class="bubble-wrap"><div class="bubble ${bc}">${isHtml?html:esc(html)}</div></div>`;
+  c.appendChild(div); c.scrollTop=c.scrollHeight;
+}
+
+function showLoading() {
+  const c=document.getElementById('chat-area');
+  const d=document.createElement('div'); d.className='msg ai'; d.id='ld';
+  d.innerHTML=`<div class="avatar ai-av">${DB[scene].emoji}</div><div class="bubble-wrap"><div class="thinking"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>`;
+  c.appendChild(d); c.scrollTop=c.scrollHeight;
+}
+function removeLoading(){const e=document.getElementById('ld');if(e)e.remove();}
+
+function sendMessage() {
+  const inp=document.getElementById('userInput');
+  const text=inp.value.trim(); if(!text)return;
+  inp.value=''; inp.style.height='auto';
+  addMsg('user',text,false); showLoading();
+  setTimeout(()=>{ removeLoading(); addMsg('ai',buildBubble(find(text)),true); }, 500+Math.random()*300);
+}
+
+function initScene(s) {
+  scene=s; document.getElementById('chat-area').innerHTML='';
+  if(currentAudio){currentAudio.pause();currentAudio=null;}
+  const d=DB[s];
+  addSys('— 场景：'+d.emoji+' '+d.name+' —');
+  const b=mkBtn('speak-sm',d.intro);
+  addMsg('ai',`<div style="font-size:12px;color:var(--muted);margin-bottom:6px">${esc(d.introZh)}</div>
+<div class="reply-row"><div class="reply-text">${esc(d.intro)}</div>${b.html}</div>`,true);
+  document.getElementById('quickPhrases').innerHTML=d.phrases.map(p=>`<button class="phrase-btn" onclick="usePhrase('${p}')">${p}</button>`).join('');
+}
+
+function usePhrase(t){document.getElementById('userInput').value=t;document.getElementById('userInput').focus();}
+
+document.getElementById('sceneBar').addEventListener('click',e=>{
+  const chip=e.target.closest('.scene-chip'); if(!chip)return;
+  document.querySelectorAll('.scene-chip').forEach(c=>c.classList.remove('active'));
+  chip.classList.add('active'); initScene(chip.dataset.scene);
+});
+document.getElementById('userInput').addEventListener('input',function(){
+  this.style.height='auto'; this.style.height=Math.min(this.scrollHeight,120)+'px';
+});
+document.getElementById('userInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}
+});
+
+initScene('cafe');
+</script>
+</body>
+</html>
